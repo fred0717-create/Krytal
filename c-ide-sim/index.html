@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C Studio · C 语言编译器 IDE（模拟）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234d8dff'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Consolas,monospace' font-weight='bold' text-anchor='middle' fill='white'%3EC%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= 标题栏 ================= -->
+  <header class="titlebar">
+    <div class="brand">
+      <div class="logo">C</div>
+      <div class="brand-text">
+        <strong>C Studio</strong>
+        <span>模拟编译器 IDE</span>
+      </div>
+    </div>
+
+    <nav class="menubar" id="menubar">
+      <div class="menu" data-menu="file">
+        <button class="menu-btn" type="button">文件</button>
+        <div class="dropdown">
+          <button type="button" data-action="new-file">新建文件<kbd>Ctrl N</kbd></button>
+          <button type="button" data-action="download-file">下载当前 .c 文件</button>
+          <button type="button" data-action="reset-all">恢复默认示例</button>
+          <div class="dropdown-sep"></div>
+          <button type="button" data-action="about">关于 C Studio</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="edit">
+        <button class="menu-btn" type="button">编辑</button>
+        <div class="dropdown">
+          <button type="button" data-action="undo">撤销<kbd>Ctrl Z</kbd></button>
+          <button type="button" data-action="redo">重做<kbd>Ctrl Y</kbd></button>
+          <div class="dropdown-sep"></div>
+          <button type="button" data-action="comment">注释 / 取消注释<kbd>Ctrl /</kbd></button>
+          <button type="button" data-action="indent">增加缩进<kbd>Tab</kbd></button>
+          <button type="button" data-action="outdent">减少缩进<kbd>Shift Tab</kbd></button>
+        </div>
+      </div>
+      <div class="menu" data-menu="build">
+        <button class="menu-btn" type="button">编译</button>
+        <div class="dropdown">
+          <button type="button" data-action="build">仅编译<kbd>Ctrl B</kbd></button>
+          <button type="button" data-action="build-run">编译并运行<kbd>F5</kbd></button>
+          <div class="dropdown-sep"></div>
+          <button type="button" data-action="clear-output">清空输出</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="run">
+        <button class="menu-btn" type="button">运行</button>
+        <div class="dropdown">
+          <button type="button" data-action="run">运行程序<kbd>F6</kbd></button>
+          <button type="button" data-action="stop">停止运行</button>
+          <div class="dropdown-sep"></div>
+          <button type="button" data-action="toggle-stdin">显示标准输入</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="help">
+        <button class="menu-btn" type="button">帮助</button>
+        <div class="dropdown">
+          <button type="button" data-action="help-syntax">支持的 C 语法</button>
+          <button type="button" data-action="help-shortcuts">键盘快捷键</button>
+          <button type="button" data-action="about">关于</button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="titlebar-right">
+      <span class="chip"><i class="chip-dot"></i>GCC 12.2 · C11</span>
+      <button class="icon-btn" id="themeToggle" type="button" title="切换深色 / 浅色主题" aria-label="切换主题">
+        <span id="themeIcon">🌙</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= 工具栏 ================= -->
+  <div class="toolbar">
+    <div class="tool-group">
+      <button class="btn btn-primary" type="button" data-action="build-run">
+        <span class="glyph">▶</span>编译并运行<kbd>F5</kbd>
+      </button>
+      <button class="btn" type="button" data-action="build"><span class="glyph">🛠</span>编译</button>
+      <button class="btn" type="button" data-action="run"><span class="glyph">⏵</span>运行</button>
+      <button class="btn btn-icon" type="button" data-action="stop" id="stopBtn" title="停止（F6 运行 / 停止）">■</button>
+    </div>
+    <div class="tool-group tool-right">
+      <span class="file-chip" id="fileChip">main.c</span>
+      <button class="btn btn-ghost" type="button" data-action="toggle-stdin" id="stdinToggle">⌨ 标准输入</button>
+      <button class="btn btn-ghost" type="button" data-action="clear-output">🧹 清空</button>
+    </div>
+    <div class="progress" id="progress"><span></span></div>
+  </div>
+
+  <!-- ================= 主体 ================= -->
+  <main class="workspace">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <span>资源管理器</span>
+        <button class="icon-btn small" type="button" data-action="new-file" title="新建文件">＋</button>
+      </div>
+      <div class="tree" id="tree"></div>
+      <div class="sidebar-foot">
+        <div class="hint">
+          <span class="hint-title">快速开始</span>
+          <p>按 <kbd>F5</kbd> 编译并运行当前文件。点击左侧示例可以直接打开学习。</p>
+        </div>
+      </div>
+    </aside>
+
+    <section class="editor-pane">
+      <div class="tabs" id="tabs"></div>
+
+      <div class="editor" id="editor">
+        <div class="gutter" id="gutter"><div class="gutter-inner" id="gutterInner"></div></div>
+        <div class="code-clip" id="codeClip">
+          <div class="line-band" id="lineBand"></div>
+          <div class="code-content" id="codeContent">
+            <pre class="highlight"><code id="hlCode"></code></pre>
+          </div>
+          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"
+                    autocorrect="off" wrap="off" aria-label="C 语言源代码编辑器"></textarea>
+        </div>
+      </div>
+
+      <div class="panel" id="panel">
+        <div class="panel-resizer" id="panelResizer" title="拖动调整面板高度"></div>
+        <div class="panel-head">
+          <div class="panel-tabs" id="panelTabs">
+            <button class="panel-tab active" type="button" data-panel="build">编译输出</button>
+            <button class="panel-tab" type="button" data-panel="run">程序输出</button>
+            <button class="panel-tab" type="button" data-panel="problems">
+              问题<span class="badge" id="problemBadge" hidden>0</span>
+            </button>
+          </div>
+          <div class="panel-actions">
+            <span class="panel-hint" id="panelHint">就绪</span>
+            <button class="icon-btn small" type="button" data-action="clear-output" title="清空当前面板">🗑</button>
+            <button class="icon-btn small" type="button" id="collapseBtn" title="折叠 / 展开输出面板">▾</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="panel-view active" data-panel-view="build">
+            <div class="log" id="buildLog"></div>
+          </div>
+          <div class="panel-view" data-panel-view="run">
+            <div class="stdin-box" id="stdinBox" hidden>
+              <div class="stdin-head">
+                <label for="stdinInput">标准输入（供 scanf 读取，每行一个数据）</label>
+                <span class="stdin-hint">输入内容会按顺序被程序读取</span>
+              </div>
+              <textarea id="stdinInput" rows="2" spellcheck="false" placeholder="例如：85"></textarea>
+            </div>
+            <div class="log" id="runLog"></div>
+          </div>
+          <div class="panel-view" data-panel-view="problems">
+            <div class="problems" id="problems">
+              <div class="empty-state">
+                <span class="empty-icon">✨</span>
+                <p>还没有问题记录。编译后会在这里列出错误与警告。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= 状态栏 ================= -->
+  <footer class="statusbar">
+    <div class="status-left">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">就绪</span>
+      <span class="sep"></span>
+      <span id="statusDetail">模拟编译器已加载</span>
+    </div>
+    <div class="status-right">
+      <span id="cursorPos">行 1，列 1</span>
+      <span class="sep"></span>
+      <span id="charCount">0 字符</span>
+      <span class="sep"></span>
+      <span id="buildSummary">未编译</span>
+      <span class="sep"></span>
+      <span>C11</span>
+      <span class="sep"></span>
+      <span>UTF-8</span>
+    </div>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="icon-btn" type="button" id="modalClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script src="assets/engine.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
